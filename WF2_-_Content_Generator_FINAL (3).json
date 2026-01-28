@@ -1,0 +1,2045 @@
+{
+  "name": "WF2 - Content Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "content-generator",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1200,
+        608
+      ],
+      "id": "588566ba-07c0-4bd4-a79b-4e5865652583",
+      "name": "Webhook",
+      "webhookId": "content-generator-webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'received', site_id: $json.body.site_id }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "24e9f2e3-f890-46d0-a61c-d1067731462f",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.notion.com/v1/pages/{{ $json.body.site_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -976,
+        608
+      ],
+      "id": "c6cde204-c140-4b33-8531-1435cec97614",
+      "name": "Get Site Data",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.notion.com/v1/pages/{{ $json.properties.Niche.relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -768,
+        608
+      ],
+      "id": "5b3e37ae-2a23-49aa-88d3-d7be383b12fd",
+      "name": "Get Niche Data",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/2f08ee61-0290-8141-b0f7-e1c594deef4a/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"and\": [\n      {\n        \"property\": \"Site\",\n        \"relation\": {\n          \"contains\": \"{{ $('Webhook').item.json.body.site_id }}\"\n        }\n      },\n      {\n        \"property\": \"Status\",\n        \"select\": {\n          \"equals\": \"Pending\"\n        }\n      }\n    ]\n  },\n  \"page_size\": 100\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -544,
+        608
+      ],
+      "id": "a9e56d85-31d2-4688-adcd-6660a0f42cff",
+      "name": "Query ALL Pending Pages",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst pages = response.results || [];\n\nreturn pages.map(page => ({ json: page }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -320,
+        608
+      ],
+      "id": "9bb8d0c3-1b28-4f5b-ba0e-c3979946fdad",
+      "name": "Extract Pages"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -96,
+        608
+      ],
+      "id": "49d5def1-1857-4419-bbaf-7eb983ec1400",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.properties['Page Type'].select.name }}",
+                    "rightValue": "Hub",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.properties['Page Type'].select.name }}",
+                    "rightValue": "Neighborhood",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.properties['Page Type'].select.name }}",
+                    "rightValue": "Service",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.properties['Page Type'].select.name }}",
+                    "rightValue": "Silo Head",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.properties['Page Type'].select.name }}",
+                    "rightValue": "Support",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        128,
+        608
+      ],
+      "id": "09de1af4-7045-4942-bb0d-445e974b9fbc",
+      "name": "Route by Page Type"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/2f08ee61-0290-8141-b0f7-e1c594deef4a/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"and\": [\n      {\n        \"property\": \"Site\",\n        \"relation\": {\n          \"contains\": \"{{ $('Webhook').item.json.body.site_id }}\"\n        }\n      },\n      {\n        \"property\": \"Page Level\",\n        \"select\": {\n          \"equals\": \"Level 1\"\n        }\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        368,
+        208
+      ],
+      "id": "e5b2f6d9-1bae-4f16-a530-9c84d232ac51",
+      "name": "Hub - Get Neighborhood Pages",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.notion.com/v1/pages/{{ $json.properties.Location.relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        368,
+        400
+      ],
+      "id": "7de0bb88-cfee-43e9-bb61-4435a151984e",
+      "name": "Neighborhood - Get Location",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.notion.com/v1/pages/{{ $json.properties.Geography.relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        592,
+        400
+      ],
+      "id": "29c8e2e4-8a47-464c-bf25-478483404e40",
+      "name": "Neighborhood - Get Geography",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/2f08ee61-0290-8141-b0f7-e1c594deef4a/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"and\": [\n      {\n        \"property\": \"Site\",\n        \"relation\": {\n          \"contains\": \"{{ $('Webhook').item.json.body.site_id }}\"\n        }\n      },\n      {\n        \"property\": \"Page Type\",\n        \"select\": {\n          \"equals\": \"Hub\"\n        }\n      }\n    ]\n  },\n  \"page_size\": 1\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        800,
+        400
+      ],
+      "id": "bdbb6b56-729e-448b-92b9-87f0fc6a852e",
+      "name": "Neighborhood - Get Hub Page",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/2f08ee61-0290-8141-b0f7-e1c594deef4a/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"and\": [\n      {\n        \"property\": \"Site\",\n        \"relation\": {\n          \"contains\": \"{{ $('Webhook').item.json.body.site_id }}\"\n        }\n      },\n      {\n        \"property\": \"Page Type\",\n        \"select\": {\n          \"equals\": \"Silo Head\"\n        }\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1024,
+        400
+      ],
+      "id": "5ca1da55-853e-4315-ab2d-6df2a6079ff0",
+      "name": "Neighborhood - Get Service Pages",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.notion.com/v1/pages/{{ $json.properties.Location.relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        368,
+        608
+      ],
+      "id": "12295c50-bd8c-4f90-b8bd-199bd6e5e5d5",
+      "name": "Service - Get Location",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.notion.com/v1/pages/{{ $json.properties.Geography.relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        592,
+        608
+      ],
+      "id": "3638700e-394f-40a0-bdab-46d08843d18f",
+      "name": "Service - Get Geography",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.notion.com/v1/pages/{{ $('Route by Page Type').item.json.properties.Service.relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        800,
+        608
+      ],
+      "id": "2d6f8a79-6e56-4a1e-9ff2-c711936dd717",
+      "name": "Service - Get Service Data",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/2f08ee61-0290-8141-b0f7-e1c594deef4a/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"and\": [\n      {\n        \"property\": \"Site\",\n        \"relation\": {\n          \"contains\": \"{{ $('Webhook').item.json.body.site_id }}\"\n        }\n      },\n      {\n        \"property\": \"Location\",\n        \"relation\": {\n          \"contains\": \"{{ $('Route by Page Type').item.json.properties.Location.relation[0].id }}\"\n        }\n      },\n      {\n        \"property\": \"Page Level\",\n        \"select\": {\n          \"equals\": \"Level 1\"\n        }\n      }\n    ]\n  },\n  \"page_size\": 1\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1024,
+        608
+      ],
+      "id": "cf8e0df2-eaa5-4f6b-9093-cb1f5d49f00a",
+      "name": "Service - Get Neighborhood Page",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.notion.com/v1/pages/{{ $json.properties.Service.relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        368,
+        800
+      ],
+      "id": "f48ae1e7-c49e-40cf-9891-f55e54f1ac90",
+      "name": "Silo Head - Get Service Data",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/2f08ee61-0290-8141-b0f7-e1c594deef4a/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"and\": [\n      {\n        \"property\": \"Parent Silo\",\n        \"relation\": {\n          \"contains\": \"{{ $('Route by Page Type').item.json.id }}\"\n        }\n      },\n      {\n        \"property\": \"Silo Order\",\n        \"number\": {\n          \"equals\": 1\n        }\n      }\n    ]\n  },\n  \"page_size\": 1\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        592,
+        800
+      ],
+      "id": "93efa2d5-49dd-4d16-85d7-efa9c6fe5992",
+      "name": "Silo Head - Get S1 Page",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/2f08ee61-0290-8141-b0f7-e1c594deef4a/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"and\": [\n      {\n        \"property\": \"Site\",\n        \"relation\": {\n          \"contains\": \"{{ $('Webhook').item.json.body.site_id }}\"\n        }\n      },\n      {\n        \"property\": \"Service\",\n        \"relation\": {\n          \"contains\": \"{{ $('Route by Page Type').item.json.properties.Service.relation[0].id }}\"\n        }\n      },\n      {\n        \"property\": \"Page Level\",\n        \"select\": {\n          \"equals\": \"Level 2\"\n        }\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        800,
+        800
+      ],
+      "id": "7e7ea381-4a12-493a-831e-163938aea70e",
+      "name": "Silo Head - Get Level 2 Pages",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.notion.com/v1/pages/{{ $json.properties.Service.relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        368,
+        1008
+      ],
+      "id": "aba0884b-e5c6-4e0a-b954-d2dc7c3ffa1c",
+      "name": "Support - Get Service Data",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.notion.com/v1/pages/{{ $('Route by Page Type').item.json.properties['Parent Silo'].relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        592,
+        1008
+      ],
+      "id": "7684cde0-b4ad-4f14-a22f-48a78651f7a6",
+      "name": "Support - Get Silo Head Data",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const currentOrder = $('Route by Page Type').item.json.properties['Silo Order']?.number || 1;\nconst prevOrder = currentOrder === 1 ? 8 : currentOrder - 1;\nconst parentSiloId = $('Route by Page Type').item.json.properties['Parent Silo']?.relation?.[0]?.id || '';\n\nreturn {\n  json: {\n    prevOrder,\n    parentSiloId\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        1008
+      ],
+      "id": "2cb5108f-6b4f-468b-9703-700b151f435e",
+      "name": "Support - Calc Prev Order"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/2f08ee61-0290-8141-b0f7-e1c594deef4a/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"and\": [\n      {\n        \"property\": \"Parent Silo\",\n        \"relation\": {\n          \"contains\": \"{{ $json.parentSiloId }}\"\n        }\n      },\n      {\n        \"property\": \"Silo Order\",\n        \"number\": {\n          \"equals\": {{ $json.prevOrder }}\n        }\n      }\n    ]\n  },\n  \"page_size\": 1\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1024,
+        1008
+      ],
+      "id": "cb77b57c-e155-4344-a852-cbeb5e40490f",
+      "name": "Support - Get Prev Page",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const currentOrder = $('Route by Page Type').item.json.properties['Silo Order']?.number || 1;\nconst nextOrder = currentOrder === 8 ? 1 : currentOrder + 1;\nconst parentSiloId = $('Route by Page Type').item.json.properties['Parent Silo']?.relation?.[0]?.id || '';\n\nreturn {\n  json: {\n    nextOrder,\n    parentSiloId\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        1008
+      ],
+      "id": "14e1ead5-880e-4a5d-b849-0f097fb4db63",
+      "name": "Support - Calc Next Order"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/2f08ee61-0290-8141-b0f7-e1c594deef4a/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"and\": [\n      {\n        \"property\": \"Parent Silo\",\n        \"relation\": {\n          \"contains\": \"{{ $json.parentSiloId }}\"\n        }\n      },\n      {\n        \"property\": \"Silo Order\",\n        \"number\": {\n          \"equals\": {{ $json.nextOrder }}\n        }\n      }\n    ]\n  },\n  \"page_size\": 1\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1472,
+        1008
+      ],
+      "id": "692911b9-4396-4f2e-bf90-31aef37ebbd4",
+      "name": "Support - Get Next Page",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// =============================================================================\n// PREP PAGE DATA - COMPLETE VERSION WITH BRANCH-SPECIFIC NODE NAMES\n// =============================================================================\n\nconst page = $('Route by Page Type').item.json;\n\n// Check if we have hub data from Silo Head - Fetch Hub Page node\nlet hubSlugFromFetch = '';\ntry {\n  // This will be populated for Silo Head pages - extract slug from the Hub page\n  const hubPageData = $('Silo Head - Fetch Hub Page').first().json;\n  hubSlugFromFetch = hubPageData?.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n} catch (e) {\n  hubSlugFromFetch = '';\n}\nconst siteData = $('Get Site Data').first().json;\nconst nicheData = $('Get Niche Data').first().json;\n\nconst props = page.properties;\n\nconst getText = (prop) => {\n  if (!prop) return '';\n  if (prop.title) return prop.title[0]?.plain_text || '';\n  if (prop.rich_text) return prop.rich_text[0]?.plain_text || '';\n  if (prop.select) return prop.select?.name || '';\n  return '';\n};\n\nconst pageId = page.id;\nconst pageType = getText(props['Page Type']);\nconst pageLevel = getText(props['Page Level']);\nconst pageTitle = getText(props['Page Title']);\nconst slug = getText(props['Slug']);\nconst h1 = getText(props['H1']);\nconst metaTitle = getText(props['Meta Title']);\nconst siloOrder = props['Silo Order']?.number || 0;\n\nconst city = siteData.properties['City']?.rich_text?.[0]?.plain_text || '';\nconst state = siteData.properties['State']?.rich_text?.[0]?.plain_text || '';\nconst phone = siteData.properties['Phone']?.phone_number || '';\nconst phoneNumber = phone; // Alias for phone_number variable\nconst brandName = siteData.properties['Brand Name']?.rich_text?.[0]?.plain_text || '';\nconst cityLandmark = siteData.properties['City Landmark']?.rich_text?.[0]?.plain_text || '';\n\nconst nicheName = nicheData.properties['Niche Name']?.title?.[0]?.plain_text || '';\nconst customerType = nicheData.properties['Customer Type']?.rich_text?.[0]?.plain_text || '';\nconst services = nicheData.properties['Services']?.rich_text?.[0]?.plain_text || '';\nconst nicheTemplateCategory = nicheData.properties['Template Category']?.select?.name || 'Standard';\n\nconst model = (pageType === 'Hub' || pageType === 'Neighborhood') \n  ? 'claude-sonnet-4-20250514' \n  : 'claude-3-5-haiku-20241022';\n\nlet pageData = {\n  pageId, pageType, pageLevel, pageTitle, slug, h1, metaTitle, siloOrder,\n  city, state, phone, phoneNumber, brandName, cityLandmark,\n  nicheName, customerType, services,\n  nicheTemplateCategory,\n  model\n};\n\nswitch (pageType) {\n  case 'Hub':\n    try {\n      const np = $('Hub - Get Neighborhood Pages').first().json;\n      const results = np.results || [];\n      \n      // Create markdown links (legacy format)\n      pageData.neighborhoodLinks = results.map(p => {\n        const t = p.properties?.['Page Title']?.title?.[0]?.plain_text || '';\n        const s = p.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n        return `- [${t}](/${s})`;\n      }).join('\\n') || 'No neighborhood pages yet';\n      \n      // Create JSON array for new prompt format\n      const neighborhoodsArray = results.map(p => ({\n        name: p.properties?.['Page Title']?.title?.[0]?.plain_text || '',\n        slug: p.properties?.Slug?.rich_text?.[0]?.plain_text || ''\n      }));\n      pageData.neighborhoods_json = JSON.stringify(neighborhoodsArray);\n      pageData.neighborhoodsJson = JSON.stringify(neighborhoodsArray);\n      \n    } catch (e) { \n      pageData.neighborhoodLinks = 'No neighborhood pages yet'; \n      pageData.neighborhoods_json = '[]';\n      pageData.neighborhoodsJson = '[]';\n    }\n    \n    // Get Silo Head pages for services_json\n    try {\n      const sh = $('Hub - Get Silo Head Pages').first().json;\n      const siloResults = sh.results || [];\n      \n      // Create JSON array for services\n      const servicesArray = siloResults.map(p => ({\n        name: p.properties?.['Page Title']?.title?.[0]?.plain_text || '',\n        slug: p.properties?.Slug?.rich_text?.[0]?.plain_text || ''\n      }));\n      pageData.services_json = JSON.stringify(servicesArray);\n      pageData.servicesJson = JSON.stringify(servicesArray);\n      \n      // Also create markdown links for legacy format\n      pageData.serviceLinks = siloResults.map(p => {\n        const t = p.properties?.['Page Title']?.title?.[0]?.plain_text || '';\n        const s = p.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n        return `- [${t}](/${s})`;\n      }).join('\\n') || 'No service pages yet';\n      \n    } catch (e) {\n      pageData.services_json = '[]';\n      pageData.servicesJson = '[]';\n      pageData.serviceLinks = 'No service pages yet';\n    }\n    break;\n\n  case 'Neighborhood':\n    try {\n      const loc = $('Neighborhood - Get Location').first().json;\n      pageData.neighborhoodName = loc.properties?.['Location Name']?.title?.[0]?.plain_text || '';\n      pageData.uniqueHook = loc.properties?.['Unique Hook']?.rich_text?.[0]?.plain_text || '';\n      pageData.localExpertiseProof = loc.properties?.['Local Expertise Proof']?.rich_text?.[0]?.plain_text || '';\n      pageData.nicheContext = loc.properties?.['Niche-Specific Context']?.rich_text?.[0]?.plain_text || '';\n    } catch (e) { pageData.neighborhoodName = ''; }\n    try {\n      const geo = $('Neighborhood - Get Geography').first().json;\n      pageData.landmarks = geo.properties?.Landmarks?.rich_text?.[0]?.plain_text || '';\n      pageData.majorRoads = geo.properties?.['Major Roads']?.rich_text?.[0]?.plain_text || '';\n      pageData.nearbyFeatures = geo.properties?.['Nearby Features']?.rich_text?.[0]?.plain_text || '';\n      pageData.zipCodes = geo.properties?.['Zip Codes']?.multi_select?.map(z => z.name).join(', ') || '';\n      pageData.areaType = geo.properties?.['Area Type']?.select?.name || '';\n    } catch (e) {}\n    try {\n      const hub = $('Neighborhood - Get Hub Page').first().json;\n      const h = hub.results?.[0] || hub;\n      pageData.hubSlug = h.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n      pageData.hub_slug = pageData.hubSlug;\n      pageData.hubTitle = h.properties?.['Page Title']?.title?.[0]?.plain_text || h.properties?.H1?.rich_text?.[0]?.plain_text || '';\n      pageData.hub_title = pageData.hubTitle;\n    } catch (e) { pageData.hubSlug = ''; pageData.hub_slug = ''; pageData.hubTitle = ''; pageData.hub_title = ''; }\n    try {\n      const sp = $('Neighborhood - Get Service Pages').first().json;\n      const results = sp.results || [];\n      \n      // Create markdown links (legacy format)\n      pageData.serviceLinks = results.map(p => {\n        const t = p.properties?.['Page Title']?.title?.[0]?.plain_text || '';\n        const s = p.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n        return `- [${t}](/${s})`;\n      }).join('\\n') || 'No service pages yet';\n      \n      // Create JSON array for new prompt format\n      const servicesArray = results.map(p => ({\n        name: p.properties?.['Page Title']?.title?.[0]?.plain_text || '',\n        slug: p.properties?.Slug?.rich_text?.[0]?.plain_text || ''\n      }));\n      pageData.services_json = JSON.stringify(servicesArray);\n      pageData.servicesJson = JSON.stringify(servicesArray);\n      \n    } catch (e) { \n      pageData.serviceLinks = 'No service pages yet'; \n      pageData.services_json = '[]';\n      pageData.servicesJson = '[]';\n    }\n    break;\n\n  case 'Service':\n    try {\n      const loc = $('Service - Get Location').first().json;\n      pageData.neighborhoodName = loc.properties?.['Location Name']?.title?.[0]?.plain_text || '';\n      pageData.uniqueHook = loc.properties?.['Unique Hook']?.rich_text?.[0]?.plain_text || '';\n      pageData.nicheContext = loc.properties?.['Niche-Specific Context']?.rich_text?.[0]?.plain_text || '';\n    } catch (e) { pageData.neighborhoodName = ''; }\n    try {\n      const geo = $('Service - Get Geography').first().json;\n      pageData.landmarks = geo.properties?.Landmarks?.rich_text?.[0]?.plain_text || '';\n      pageData.majorRoads = geo.properties?.['Major Roads']?.rich_text?.[0]?.plain_text || '';\n      pageData.zipCodes = geo.properties?.['Zip Codes']?.multi_select?.map(z => z.name).join(', ') || '';\n    } catch (e) {}\n    try {\n      const svc = $('Service - Get Service Data').first().json;\n      pageData.serviceName = svc.properties?.['Service Name']?.title?.[0]?.plain_text || '';\n      pageData.serviceSlug = svc.properties?.Slug?.formula?.string || '';\n      pageData.isEmergency = svc.properties?.['Is Emergency']?.checkbox || false;\n    } catch (e) { pageData.serviceName = ''; }\n    try {\n      const np = $('Service - Get Neighborhood Page').first().json;\n      const n = np.results?.[0] || np;\n      pageData.neighborhoodPageSlug = n.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n    } catch (e) { pageData.neighborhoodPageSlug = ''; }\n    break;\n\n  case 'Silo Head':\n    try {\n      const svc = $('Silo Head - Get Service Data').first().json;\n      pageData.serviceName = svc.properties?.['Service Name']?.title?.[0]?.plain_text || '';\n      pageData.serviceSlug = svc.properties?.Slug?.formula?.string || '';\n    } catch (e) { pageData.serviceName = ''; }\n    try {\n      const s1 = $('Silo Head - Get S1 Page').first().json;\n      const p = s1.results?.[0] || s1;\n      pageData.s1Title = p.properties?.['Page Title']?.title?.[0]?.plain_text || '';\n      pageData.s1Slug = p.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n    } catch (e) { pageData.s1Title = ''; pageData.s1Slug = ''; }\n    try {\n      const l2 = $('Silo Head - Get Level 2 Pages').first().json;\n      const results = l2.results || [];\n      pageData.level2Links = results.map(p => {\n        const t = p.properties?.['Page Title']?.title?.[0]?.plain_text || '';\n        const s = p.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n        return `- [${t}](/${s})`;\n      }).join('\\n') || 'Links to be added';\n    } catch (e) { pageData.level2Links = 'Links to be added'; }\n    // Get hub_slug from the dedicated Silo Head - Get Hub Page node\n    pageData.hubSlug = hubSlugFromFetch || '';\n    pageData.hub_slug = hubSlugFromFetch || '';\n    break;\n\n  case 'Support':\n    pageData.adaptedTitle = pageTitle;\n    try {\n      const svc = $('Support - Get Service Data').first().json;\n      pageData.serviceName = svc.properties?.['Service Name']?.title?.[0]?.plain_text || '';\n    } catch (e) { pageData.serviceName = ''; }\n    try {\n      const sh = $('Support - Get Silo Head Data').first().json;\n      pageData.siloHeadAnchorText = sh.properties?.['Anchor Text']?.rich_text?.[0]?.plain_text || sh.properties?.['Page Title']?.title?.[0]?.plain_text || '';\n      pageData.siloHeadSlug = sh.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n    } catch (e) { pageData.siloHeadAnchorText = ''; pageData.siloHeadSlug = ''; }\n    try {\n      const prev = $('Support - Get Prev Page').first().json;\n      const p = prev.results?.[0] || prev;\n      pageData.prevTitle = p.properties?.['Page Title']?.title?.[0]?.plain_text || '';\n      pageData.prevSlug = p.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n    } catch (e) { pageData.prevTitle = ''; pageData.prevSlug = ''; }\n    try {\n      const next = $('Support - Get Next Page').first().json;\n      const n = next.results?.[0] || next;\n      pageData.nextTitle = n.properties?.['Page Title']?.title?.[0]?.plain_text || '';\n      pageData.nextSlug = n.properties?.Slug?.rich_text?.[0]?.plain_text || '';\n    } catch (e) { pageData.nextTitle = ''; pageData.nextSlug = ''; }\n    break;\n}\n\nreturn { json: pageData };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        608
+      ],
+      "id": "c0fe2de2-5d97-47f7-87f3-aba5e83631ba",
+      "name": "Prep Page Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "// =============================================================================\n// BUILD PROMPT NODE - OPTIMIZED VERSION\n// =============================================================================\n\nconst data = $input.first().json;\n\nconst WRITING_RULES = `STANDALONE RULE: Each H2 section must be complete on its own. Never reference other sections (\"as mentioned above\", \"see below\").\n\nFIRST PARAGRAPH RULE: Open with [Service/Topic] + [Location] + [Customer outcome]. No throat-clearing.\n\nLOCAL GROUNDING: Include at least one specific local reference per section (landmark, road, neighborhood, zip code).\n\nH1 RULE: Do NOT include the H1 in content. Start with opening paragraph (no heading), then first ## H2.\n\nKEYWORD EMPHASIS: \n- Bold the target keyword exactly ONCE using **keyword**\n- Italicize the target keyword exactly ONCE using *keyword*\n\nFORMATTING:\n- Use ## for H2 headings\n- Use ### for H3 subheadings if needed\n- Short paragraphs (2-4 sentences)\n- No bullet points unless listing services/areas`;\n\nconst ANTI_PATTERNS = `NEVER USE these phrases:\n- \"In today's fast-paced world\" or \"In today's [anything]\"\n- \"Look no further\"\n- \"Whether you're a\"\n- \"We understand that\"\n- \"Our team of experts\" / \"Our team of experienced professionals\"\n- \"State-of-the-art\" / \"Cutting-edge\"\n- \"Second to none\" / \"Best in class\"\n- \"One-stop shop\"\n- \"At the end of the day\"\n- \"For all your [X] needs\"\n- \"Nestled in\" / \"Bustling\" / \"Vibrant community\"\n- \"A wide range of\" / \"Comprehensive solutions\"\n- \"Unparalleled\" / \"Seamless\"\n- \"Leverage\" / \"Utilize\" (use \"use\" instead)\n- \"Don't hesitate\" / \"Feel free to\"\n- \"Rest assured\"\n- Starting multiple sentences with \"We\"\n- Rhetorical questions as section openers\n- Exclamation points in body copy`;\n\nconst OUTPUT_FORMAT = `Return ONLY valid JSON (no markdown code fences, no explanation):\n{\n  \"meta_description\": \"155 chars max, includes target keyword and city\",\n  \"content\": \"Markdown starting with opening paragraph, then ## H2 sections. Bold keyword once. Italicize keyword once.\",\n  \"anchor_text\": \"Primary anchor text for inbound links (2-5 words)\",\n  \"anchor_variations\": [\"variation 1\", \"variation 2\", \"variation 3\"]\n}`;\n\nfunction getModel(pageType) {\n  if (pageType === 'Hub' || pageType === 'Neighborhood') {\n    return 'claude-sonnet-4-20250514';\n  }\n  return 'claude-3-5-haiku-20241022';\n}\n\nlet prompt = '';\n\nswitch (data.pageType) {\n  case 'Hub':\n    prompt = `<role>\nYou are an expert local SEO copywriter specializing in ${data.nicheName} content for ${data.city}, ${data.state}. You write for ${data.customerType}.\n</role>\n\n<writing_rules>\n${WRITING_RULES}\n</writing_rules>\n\n<anti_patterns>\n${ANTI_PATTERNS}\n</anti_patterns>\n\n<business_context>\nBrand: ${data.brandName}\nPhone: ${data.phone}\nService Category: ${data.nicheName}\nCity: ${data.city}, ${data.state}\nLocal Landmark: ${data.cityLandmark || 'Not specified'}\nCustomer Type: ${data.customerType}\n</business_context>\n\n<page_specs>\nPage Type: Hub (Level 0)\nH1: ${data.h1}\nMeta Title: ${data.metaTitle}\nSlug: ${data.slug}\nTarget Keyword: ${data.nicheName} ${data.city}\n</page_specs>\n\n<services_list>\n${data.services || 'Not specified'}\n</services_list>\n\n<neighborhood_links>\n${data.neighborhoodLinks || 'No neighborhood pages available yet'}\n</neighborhood_links>\n\n<required_sections>\nGenerate content with these sections (~1000-1300 words total):\n\n1. OPENING PARAGRAPH (80-120 words, no heading)\n   - ${data.nicheName} + ${data.city} + Customer outcome\n   - Mention landmark naturally\n\n2. ## About ${data.nicheName} Services in ${data.city} (150-200 words)\n   - What we do, why it matters locally\n\n3. ## Our ${data.nicheName} Services (200-250 words)\n   - Brief overview of each service\n   - Do NOT add links here\n\n4. ## ${data.city} Service Area (150-200 words)\n   - List neighborhoods served\n   - Include links: [Living in {Neighborhood}](/living-in-{neighborhood-slug})\n\n5. ## Why Choose ${data.brandName} (150-200 words)\n   - Trust signals, differentiators\n\n6. ## Frequently Asked Questions (200-250 words)\n   - 4-5 FAQs, use ### for each question\n\n7. ## Contact Us (50-80 words)\n   - Phone: ${data.phone}\n   - Clear CTA\n</required_sections>\n\n<output_format>\n${OUTPUT_FORMAT}\n</output_format>`;\n    break;\n\n  case 'Neighborhood':\n    prompt = `<role>\nYou are an expert local SEO copywriter specializing in ${data.nicheName} content for ${data.neighborhoodName || 'this neighborhood'} in ${data.city}, ${data.state}. You write for ${data.customerType}.\n</role>\n\n<writing_rules>\n${WRITING_RULES}\n</writing_rules>\n\n<anti_patterns>\n${ANTI_PATTERNS}\n</anti_patterns>\n\n<business_context>\nBrand: ${data.brandName}\nPhone: ${data.phone}\nService Category: ${data.nicheName}\nCity: ${data.city}, ${data.state}\nCustomer Type: ${data.customerType}\n</business_context>\n\n<page_specs>\nPage Type: Neighborhood (Level 1)\nH1: ${data.h1}\nMeta Title: ${data.metaTitle}\nSlug: ${data.slug}\nTarget Keyword: ${data.neighborhoodName || ''} ${data.nicheName}\n</page_specs>\n\n<neighborhood_context>\nNeighborhood: ${data.neighborhoodName || 'Not specified'}\nUnique Hook: ${data.uniqueHook || 'Not specified'}\nLocal Expertise Proof: ${data.localExpertiseProof || 'Not specified'}\nNiche-Specific Context: ${data.nicheContext || 'Not specified'}\n</neighborhood_context>\n\n<geography_data>\nLandmarks: ${data.landmarks || 'Not specified'}\nMajor Roads: ${data.majorRoads || 'Not specified'}\nNearby Features: ${data.nearbyFeatures || 'Not specified'}\nZip Codes: ${data.zipCodes || 'Not specified'}\nArea Type: ${data.areaType || 'Not specified'}\n</geography_data>\n\n<required_sections>\nGenerate content with these sections (~900-1200 words total):\n\n1. OPENING PARAGRAPH (80-120 words, no heading)\n   - Neighborhood + City + Service connection\n   - Use a landmark or geographic feature\n\n2. ## About ${data.neighborhoodName || 'This Area'} (150-200 words)\n   - Area character, what makes it unique\n\n3. ## ${data.nicheName} Considerations in ${data.neighborhoodName || 'This Area'} (200-250 words)\n   - Local factors affecting service needs\n\n4. ## Common ${data.nicheName} Issues in ${data.neighborhoodName || 'This Area'} (150-200 words)\n   - Problems residents face, tied to local conditions\n\n5. ## Our Services in ${data.neighborhoodName || 'This Area'} (200-250 words)\n   - Overview of services available here\n\n6. ## Local Tips for ${data.neighborhoodName || ''} ${data.customerType} (100-150 words)\n   - Insider knowledge, practical advice\n</required_sections>\n\n<internal_links>\nLink UP to Hub: [${data.city} ${data.nicheName} Guide](/${data.hubSlug || ''})\n</internal_links>\n\n<output_format>\n${OUTPUT_FORMAT}\n</output_format>`;\n    break;\n\n  case 'Service':\n    prompt = `<role>\nYou are an expert local SEO copywriter specializing in ${data.serviceName || data.nicheName} content for ${data.neighborhoodName || data.city} in ${data.city}, ${data.state}. You write for ${data.customerType}.\n</role>\n\n<writing_rules>\n${WRITING_RULES}\n\nADDITIONAL FOR MONEY PAGES:\n- Target ~2% keyword density for \"${data.serviceName || ''} ${data.neighborhoodName || ''}\"\n- This is a primary ranking page - every word matters\n</writing_rules>\n\n<anti_patterns>\n${ANTI_PATTERNS}\n</anti_patterns>\n\n<business_context>\nBrand: ${data.brandName}\nPhone: ${data.phone}\nService: ${data.serviceName || 'Not specified'}\nCity: ${data.city}, ${data.state}\nCustomer Type: ${data.customerType}\nIs Emergency Service: ${data.isEmergency ? 'Yes - emphasize fast response' : 'No'}\n</business_context>\n\n<page_specs>\nPage Type: Service (Level 2 Money Page)\nH1: ${data.h1}\nMeta Title: ${data.metaTitle}\nSlug: ${data.slug}\nTarget Keyword: ${data.serviceName || ''} ${data.neighborhoodName || ''}\n</page_specs>\n\n<neighborhood_context>\nNeighborhood: ${data.neighborhoodName || 'Not specified'}\nUnique Hook: ${data.uniqueHook || 'Not specified'}\nNiche-Specific Context: ${data.nicheContext || 'Not specified'}\n</neighborhood_context>\n\n<geography_data>\nLandmarks: ${data.landmarks || 'Not specified'}\nMajor Roads: ${data.majorRoads || 'Not specified'}\nZip Codes: ${data.zipCodes || 'Not specified'}\n</geography_data>\n\n<required_sections>\nGenerate content with these sections (~900-1200 words total):\n\n1. OPENING PARAGRAPH (80-120 words, no heading)\n   - ${data.serviceName || 'Service'} + ${data.neighborhoodName || 'Location'} + Outcome\n   - Target keyword in first sentence\n\n2. ## Signs You Need ${data.serviceName || 'This Service'} in ${data.neighborhoodName || 'Your Area'} (150-200 words)\n   - Problem indicators specific to this area\n\n3. ## Our ${data.serviceName || ''} Process (150-200 words)\n   - Step-by-step methodology\n\n4. ## ${data.serviceName || ''} Cost Factors in ${data.neighborhoodName || 'This Area'} (100-150 words)\n   - Pricing transparency\n\n5. ## ${data.neighborhoodName || 'Local'}-Specific ${data.serviceName || ''} Challenges (150-200 words)\n   - **KEY UNIQUENESS SECTION** - tie to geography, housing, local conditions\n\n6. ## Why Choose ${data.brandName} for ${data.serviceName || 'This Service'} (100-150 words)\n   - Trust signals\n\n7. ## FAQs About ${data.serviceName || 'This Service'} in ${data.neighborhoodName || 'This Area'} (150-200 words)\n   - 3-4 localized FAQs\n</required_sections>\n\n<internal_links>\nLink UP to Level 1 Neighborhood page ONLY:\n[Living in ${data.neighborhoodName || ''}](/${data.neighborhoodPageSlug || ''})\n\nCRITICAL: Level 2 pages link UP to Level 1 only. No other links.\n</internal_links>\n\n<output_format>\n${OUTPUT_FORMAT}\n</output_format>`;\n    break;\n\n  case 'Silo Head':\n    prompt = `<role>\nYou are an expert local SEO copywriter specializing in ${data.serviceName || data.nicheName} content for ${data.city}, ${data.state}. You write authoritative service guides for ${data.customerType}.\n</role>\n\n<writing_rules>\n${WRITING_RULES}\n</writing_rules>\n\n<anti_patterns>\n${ANTI_PATTERNS}\n</anti_patterns>\n\n<business_context>\nBrand: ${data.brandName}\nPhone: ${data.phone}\nService: ${data.serviceName || 'Not specified'}\nCity: ${data.city}, ${data.state}\nCustomer Type: ${data.customerType}\n</business_context>\n\n<page_specs>\nPage Type: Silo Head (Level 3)\nH1: ${data.h1}\nMeta Title: ${data.metaTitle}\nSlug: ${data.slug}\nTarget Keyword: ${data.serviceName || ''} ${data.city} ${data.state}\n</page_specs>\n\n<required_sections>\nGenerate content with these sections (~950-1200 words total):\n\n1. OPENING PARAGRAPH (80-120 words, no heading)\n   - ${data.serviceName || 'Service'} + ${data.city} + Authority statement\n\n2. ## Understanding ${data.serviceName || 'This Service'} (150-200 words)\n   - What it is, why it matters\n\n3. ## When You Need ${data.serviceName || 'This Service'} in ${data.city} (150-200 words)\n   - Signs and situations\n\n4. ## Our ${data.serviceName || ''} Process (150-200 words)\n   - Detailed methodology\n\n5. ## ${data.serviceName || 'This Service'} for ${data.city} ${data.customerType} (150-200 words)\n   - Local application, customer benefits\n\n6. ## Learn More About ${data.serviceName || 'This Service'} (100-150 words)\n   - Educational positioning\n\n7. ## Get ${data.serviceName || 'This Service'} in Your Neighborhood (150-200 words)\n   - Overview of service availability\n   - Call to action\n</required_sections>\n\n<internal_links>\nLink to S1 (first Support page): [${data.s1Title || 'Learn More'}](/${data.s1Slug || ''})\n\nLink to Level 2 pages for this service:\n${data.level2Links || 'Links to be added'}\n</internal_links>\n\n<output_format>\n${OUTPUT_FORMAT}\n</output_format>`;\n    break;\n\n  case 'Support':\n    prompt = `<role>\nYou are an expert local SEO copywriter creating educational content about ${data.adaptedTitle || data.h1} as it relates to ${data.serviceName || data.nicheName} in ${data.city}, ${data.state}. You write for ${data.customerType}.\n</role>\n\n<writing_rules>\n${WRITING_RULES}\n</writing_rules>\n\n<anti_patterns>\n${ANTI_PATTERNS}\n</anti_patterns>\n\n<business_context>\nBrand: ${data.brandName}\nPhone: ${data.phone}\nService: ${data.serviceName || 'Not specified'}\nCity: ${data.city}, ${data.state}\nCustomer Type: ${data.customerType}\n</business_context>\n\n<page_specs>\nPage Type: Support (Level 3 - Reverse Silo)\nH1: ${data.h1}\nMeta Title: ${data.metaTitle}\nSlug: ${data.slug}\nTopic: ${data.adaptedTitle || data.pageTitle || data.h1}\nSilo Order: ${data.siloOrder || 'Not specified'} of 8\n</page_specs>\n\n<required_sections>\nGenerate content with these sections (~800-1000 words total):\n\n1. OPENING PARAGRAPH (80-120 words, no heading)\n   - Topic relevance to ${data.serviceName || 'the service'}\n   - Why this matters for ${data.city} residents\n\n2. ## Understanding ${data.adaptedTitle || 'This Topic'} (150-200 words)\n   - Educational foundation\n\n3. ## How ${data.adaptedTitle || 'This'} Relates to ${data.serviceName || 'the Service'} (150-200 words)\n   - Connection between topic and service\n\n4. ## ${data.adaptedTitle || 'This Topic'} in ${data.city} (150-200 words)\n   - Local application\n\n5. ## What to Do About ${data.adaptedTitle || 'This'} (150-200 words)\n   - Actionable advice\n\n6. ## Professional Help for ${data.adaptedTitle || 'This Topic'} (100-150 words)\n   - Soft CTA to Silo Head\n</required_sections>\n\n<internal_links>\nFORTRESS PATTERN - Link only within the silo:\n\n1. Link UP to Silo Head: [${data.siloHeadAnchorText || data.serviceName || 'Main Service'}](/${data.siloHeadSlug || ''})\n\n2. Link to PREVIOUS Support page: [${data.prevTitle || 'Previous Topic'}](/${data.prevSlug || ''})\n\n3. Link to NEXT Support page: [${data.nextTitle || 'Next Topic'}](/${data.nextSlug || ''})\n\nCRITICAL: Do NOT link outside this silo in body content.\n</internal_links>\n\n<output_format>\n${OUTPUT_FORMAT}\n</output_format>`;\n    break;\n\n  default:\n    prompt = 'ERROR: Unknown page type: ' + data.pageType;\n}\n\nconst model = getModel(data.pageType);\n\nconst claudeBody = {\n  model: model,\n  max_tokens: 4000,\n  messages: [\n    { role: \"user\", content: prompt }\n  ]\n};\n\nreturn {\n  json: {\n    ...data,\n    prompt: prompt,\n    model: model,\n    claudeBody: claudeBody\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        880
+      ],
+      "id": "60eb66e1-01bd-4756-a7b3-d91fc561c2b8",
+      "name": "Build Prompt (BACKUP)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"{{ $json.model }}\",\n  \"max_tokens\": {{ $json.maxTokens }},\n  \"temperature\": {{ $json.temperature }},\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.prompt) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2752,
+        608
+      ],
+      "id": "b29a4dc7-91b8-4493-af63-eb8c155e2a27",
+      "name": "Generate Content",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KVnSMBk0wVv2uu1A",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Response - FINAL 13 with smart link fixes\n\nconst response = $input.first().json;\n\nlet content = '';\nlet meta_description = '';\nlet anchor_text = '';\nlet anchor_variations = '';\nlet rawText = '';\n\n// Extract raw text from Claude response\nif (response.content && typeof response.content === 'string') {\n  rawText = response.content;\n} else if (response.content && Array.isArray(response.content)) {\n  const textBlock = response.content.find(block => block.type === 'text');\n  if (textBlock) {\n    rawText = textBlock.text;\n  }\n} else if (response.text) {\n  rawText = response.text;\n} else if (typeof response === 'string') {\n  rawText = response;\n}\n\n// Clean text\nlet cleanText = rawText.trim();\n\n// Remove BOM if present\nif (cleanText.charCodeAt(0) === 65279) {\n  cleanText = cleanText.substring(1);\n}\n\n// Remove markdown code blocks if present\nif (cleanText.startsWith('```')) {\n  cleanText = cleanText.replace(/^```(?:json)?\\n?/, '').replace(/\\n?```$/, '');\n  cleanText = cleanText.trim();\n}\n\n// Find JSON boundaries\nconst startIdx = cleanText.indexOf('{');\nconst endIdx = cleanText.lastIndexOf('}');\n\nlet parsed = null;\n\nif (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {\n  let jsonStr = cleanText.substring(startIdx, endIdx + 1);\n  \n  // Fix control characters inside JSON string values\n  let fixed = '';\n  let inString = false;\n  let escaped = false;\n  \n  for (let c = 0; c < jsonStr.length; c++) {\n    const char = jsonStr[c];\n    const code = jsonStr.charCodeAt(c);\n    \n    if (escaped) {\n      fixed += char;\n      escaped = false;\n      continue;\n    }\n    \n    if (char === '\\\\') {\n      fixed += char;\n      escaped = true;\n      continue;\n    }\n    \n    if (char === '\"') {\n      inString = !inString;\n      fixed += char;\n      continue;\n    }\n    \n    if (inString) {\n      if (code === 10) { fixed += '\\\\n'; }\n      else if (code === 13) { fixed += '\\\\r'; }\n      else if (code === 9) { fixed += '\\\\t'; }\n      else if (code < 32) { fixed += '\\\\u' + code.toString(16).padStart(4, '0'); }\n      else { fixed += char; }\n    } else {\n      fixed += char;\n    }\n  }\n  \n  try {\n    parsed = JSON.parse(fixed);\n  } catch (e) {\n    parsed = null;\n  }\n}\n\nif (parsed && typeof parsed === 'object' && (parsed.content || parsed.meta_description)) {\n  content = parsed.content || '';\n  meta_description = parsed.meta_description || '';\n  anchor_text = parsed.anchor_text || '';\n  \n  if (Array.isArray(parsed.anchor_variations)) {\n    anchor_variations = parsed.anchor_variations.join(', ');\n  } else if (typeof parsed.anchor_variations === 'string') {\n    anchor_variations = parsed.anchor_variations;\n  }\n} else {\n  // XML FORMAT fallback\n  const metaMatch = rawText.match(/<meta_description>([\\s\\S]*?)<\\/meta_description>/);\n  if (metaMatch) {\n    meta_description = metaMatch[1].trim();\n  }\n\n  const anchorMatch = rawText.match(/<anchor_text>([\\s\\S]*?)<\\/anchor_text>/);\n  if (anchorMatch) {\n    anchor_text = anchorMatch[1].trim();\n  }\n\n  const variationsMatch = rawText.match(/<anchor_variations>([\\s\\S]*?)<\\/anchor_variations>/);\n  if (variationsMatch) {\n    let variations = variationsMatch[1].trim();\n    if (variations.startsWith('[')) {\n      try {\n        const arr = JSON.parse(variations);\n        anchor_variations = arr.join(', ');\n      } catch (e) {\n        anchor_variations = variations.replace(/[\\[\\]\"]/g, '');\n      }\n    } else {\n      anchor_variations = variations;\n    }\n  }\n\n  const contentMatch = rawText.match(/<content>([\\s\\S]*?)<\\/content>/);\n  if (contentMatch) {\n    content = contentMatch[1].trim();\n  } else {\n    content = rawText;\n  }\n}\n\n// =============================================================================\n// LINK FIXES - FINAL 13 REWRITTEN WITH SMART DETECTION\n// =============================================================================\n\n// FIX A: Bare phone concatenated with tel: (no markdown syntax at all)\n// Pattern: \"316-555-1040tel:3165551040\" or \"3165551040tel:3165551040\"\nif (content && content.length > 0) {\n  content = content.replace(/(\\d{3})-?(\\d{3})-?(\\d{4})tel:(\\d{10})/g, '[$1-$2-$3](tel:$4)');\n}\n\n// FIX B: Phone with missing [ before ](tel:\n// Pattern: \"Call 316-555-1040](tel:3165551040)\"\nif (content && content.length > 0) {\n  content = content.replace(/(?<!\\[)(\\d{3}-\\d{3}-\\d{4})\\]\\(tel:(\\d+)\\)/g, '[$1](tel:$2)');\n}\n\n// FIX C: Internal links using smart function-based anchor detection\n// This replaces the old buggy loop that captured entire sentences\nif (content && content.length > 0) {\n  content = content.replace(\n    /([^\\[\\n]{1,60})\\]\\(\\//g,\n    function(match, textBefore) {\n      // If already has [ somewhere, don't change\n      if (textBefore.includes('[')) return match;\n      \n      // Pattern 1: \"neighborhoods/services/areas in CityName\"\n      const neighborhoodMatch = textBefore.match(/((?:neighborhoods?|services?|areas?|living)\\s+in\\s+[A-Z][a-zA-Z\\s]+?)$/i);\n      if (neighborhoodMatch) {\n        const anchor = neighborhoodMatch[1].trim();\n        const prefix = textBefore.slice(0, -anchor.length);\n        return prefix + '[' + anchor + '](/';\n      }\n      \n      // Pattern 2: \"the X neighborhood/area\"\n      const theNeighborhoodMatch = textBefore.match(/(the\\s+[A-Z][a-zA-Z\\s]+?\\s+(?:neighborhood|area|district))$/i);\n      if (theNeighborhoodMatch) {\n        const anchor = theNeighborhoodMatch[1].trim();\n        const prefix = textBefore.slice(0, -anchor.length);\n        return prefix + '[' + anchor + '](/';\n      }\n      \n      // Pattern 3: \"about the X\"\n      const aboutMatch = textBefore.match(/(about\\s+(?:the\\s+)?[A-Z][a-zA-Z\\s]+?)$/i);\n      if (aboutMatch) {\n        const anchor = aboutMatch[1].trim();\n        const prefix = textBefore.slice(0, -anchor.length);\n        return prefix + '[' + anchor + '](/';\n      }\n      \n      // Pattern 4: Capitalized phrase at end (2-5 words)\n      const capitalMatch = textBefore.match(/(\\b[A-Z][a-zA-Z]+(?:\\s+[A-Za-z]+){0,4})$/);\n      if (capitalMatch) {\n        const anchor = capitalMatch[1].trim();\n        const prefix = textBefore.slice(0, -anchor.length);\n        return prefix + '[' + anchor + '](/';\n      }\n      \n      // Fallback: add [ at start of textBefore\n      return '[' + textBefore.trim() + '](/';\n    }\n  );\n}\n\n// FIX D: Normalize phone numbers (skip tel: URIs)\nif (content && content.length > 0) {\n  content = content.replace(/(?<!tel:)\\b(\\d{3})-?(\\d{3})-?(\\d{4})\\b/g, '$1-$2-$3');\n}\n\n// FIX E: Convert standalone phones to tap-to-call (avoid double-wrap)\nif (content && content.length > 0) {\n  content = content.replace(/(?<!\\[)\\b(\\d{3})-(\\d{3})-(\\d{4})\\b(?!\\]\\()/g, '[$1-$2-$3](tel:$1$2$3)');\n}\n\n// FIX F: Clean up double brackets\nif (content && content.length > 0) {\n  content = content.split('[[').join('[');\n}\n\n// =============================================================================\n// META DESCRIPTION FIXES\n// =============================================================================\n\nconst META_MAX = 160;\nconst META_MIN = 120;\n\n// Strip markdown formatting from meta description\nif (meta_description) {\n  meta_description = meta_description.replace(/\\*\\*/g, '');\n  meta_description = meta_description.replace(/\\*/g, '');\n  meta_description = meta_description.replace(/_/g, '');\n}\n\nif (meta_description.length > META_MAX) {\n  let lastGoodEnd = -1;\n  for (let k = 0; k < META_MAX; k++) {\n    const char = meta_description[k];\n    if (char === '.' || char === '!' || char === '?') {\n      lastGoodEnd = k + 1;\n    }\n  }\n  if (lastGoodEnd > 0) {\n    meta_description = meta_description.substring(0, lastGoodEnd).trim();\n  } else {\n    let truncated = meta_description.substring(0, META_MAX);\n    const lastSpace = truncated.lastIndexOf(' ');\n    if (lastSpace > META_MIN) {\n      meta_description = truncated.substring(0, lastSpace).trim();\n    }\n  }\n}\n\n\n  // ============================================================\n  // FIX 14: Split markdown link tokens (] separated from ( by whitespace)\n  // ============================================================\n  // Pattern: ] followed by whitespace/newline then (tel: or (/\n  // This happens when LLM splits the link across lines\n  \n  // Fix split tel links: ]  (tel: or ]\\n(tel: \u2192 ](tel:\n  content = content.replace(/\\]\\s+\\(tel:/g, '](tel:');\n  \n  // Fix split internal links: ]  (/ or ]\\n(/ \u2192 ](/\n  content = content.replace(/\\]\\s+\\(\\//g, '](/');\n  \n  // Fix split mailto links: ]  (mailto: \u2192 ](mailto:\n  content = content.replace(/\\]\\s+\\(mailto:/g, '](mailto:');\n  \n  // Fix split http links: ]  (http \u2192 ](http\n  content = content.replace(/\\]\\s+\\(http/g, '](http');\n  \n  // Generic catch-all: any ]  ( pattern \u2192 ](\n  // This is broader but safe since ] ( is never valid markdown\n  content = content.replace(/\\]\\s+\\(/g, '](');\n\nreturn {\n  json: {\n    pageId: $('Prep Page Data').first().json.pageId,\n    content: content,\n    meta_description: meta_description,\n    anchor_text: anchor_text,\n    anchor_variations: anchor_variations\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2960,
+        608
+      ],
+      "id": "57da768d-d29d-4293-a5a9-00c52fd89868",
+      "name": "Parse Response"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "update",
+        "pageId": {
+          "__rl": true,
+          "value": "={{ $json.pageId }}",
+          "mode": "id"
+        },
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Meta Description|rich_text",
+              "textContent": "={{ $json.meta_description }}"
+            },
+            {
+              "key": "Anchor Text|rich_text",
+              "textContent": "={{ $json.anchor_text }}"
+            },
+            {
+              "key": "Anchor Variations|rich_text",
+              "textContent": "={{ $json.anchor_variations }}"
+            },
+            {
+              "key": "Status|select",
+              "selectValue": "Ready"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        3584,
+        608
+      ],
+      "id": "b037240a-529d-44dc-b769-4edfdb5c0531",
+      "name": "Update Page Metadata",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// =============================================================================\n// CONVERT TO BLOCKS - Markdown to Notion Blocks\n// Handles: Headers, paragraphs, lists, bold, italic, and LINKS\n// Respects Notion's 100 rich_text elements per block limit\n// =============================================================================\n\nconst input = $input.first().json;\nconst content = $('Validate Output').first().json.content || '';\nconst pageId = $('Validate Output').first().json.pageId;\n\nconst MAX_RICH_TEXT_LENGTH = 2000;\nconst MAX_RICH_TEXT_ELEMENTS = 100; // Notion's hard limit\n\nfunction chunkText(text, maxLength = MAX_RICH_TEXT_LENGTH) {\n  if (text.length <= maxLength) return [text];\n  \n  const chunks = [];\n  let remaining = text;\n  \n  while (remaining.length > 0) {\n    if (remaining.length <= maxLength) {\n      chunks.push(remaining);\n      break;\n    }\n    \n    let breakPoint = maxLength;\n    const searchStart = Math.max(0, maxLength - 200);\n    const searchArea = remaining.substring(searchStart, maxLength);\n    \n    const sentenceBreaks = ['. ', '! ', '? ', '.\\n', '!\\n', '?\\n'];\n    let bestBreak = -1;\n    \n    for (const brk of sentenceBreaks) {\n      const idx = searchArea.lastIndexOf(brk);\n      if (idx > bestBreak) bestBreak = idx;\n    }\n    \n    if (bestBreak > 0) {\n      breakPoint = searchStart + bestBreak + 2;\n    } else {\n      const lastSpace = remaining.lastIndexOf(' ', maxLength);\n      if (lastSpace > maxLength * 0.5) breakPoint = lastSpace + 1;\n    }\n    \n    chunks.push(remaining.substring(0, breakPoint).trim());\n    remaining = remaining.substring(breakPoint).trim();\n  }\n  \n  return chunks;\n}\n\n// Parse inline formatting INCLUDING markdown links\nfunction parseInlineFormatting(text) {\n  const richText = [];\n  \n  // Combined pattern for links, bold-italic, bold, and italic\n  const pattern = /(\\[([^\\]]+)\\]\\(([^)]+)\\)|\\*\\*\\*(.+?)\\*\\*\\*|\\*\\*(.+?)\\*\\*|\\*(.+?)\\*)/g;\n  \n  let lastIndex = 0;\n  let match;\n  const segments = [];\n  \n  while ((match = pattern.exec(text)) !== null) {\n    // Add plain text before this match\n    if (match.index > lastIndex) {\n      segments.push({ \n        text: text.substring(lastIndex, match.index), \n        bold: false, \n        italic: false,\n        link: null\n      });\n    }\n    \n    if (match[2] && match[3]) {\n      // Link: [text](url)\n      // Keep markdown link syntax as plain text - Notion doesn't support relative URLs\n      // Astro will parse the markdown when rendering the site\n      let linkUrl = match[3];\n      \n      // Ensure relative URLs start with /\n      if (linkUrl && !linkUrl.startsWith('/') && !linkUrl.startsWith('http') && !linkUrl.startsWith('tel:') && !linkUrl.startsWith('mailto:')) {\n        linkUrl = '/' + linkUrl;\n      }\n      \n      // Output the markdown link syntax as plain text\n      const markdownLink = '[' + match[2] + '](' + linkUrl + ')';\n      segments.push({ \n        text: markdownLink, \n        bold: false, \n        italic: false,\n        link: null\n      });\n    } else if (match[4]) {\n      // Bold-italic: ***text***\n      segments.push({ text: match[4], bold: true, italic: true, link: null });\n    } else if (match[5]) {\n      // Bold: **text**\n      segments.push({ text: match[5], bold: true, italic: false, link: null });\n    } else if (match[6]) {\n      // Italic: *text*\n      segments.push({ text: match[6], bold: false, italic: true, link: null });\n    }\n    \n    lastIndex = match.index + match[0].length;\n  }\n  \n  // Add remaining text after last match\n  if (lastIndex < text.length) {\n    segments.push({ text: text.substring(lastIndex), bold: false, italic: false, link: null });\n  }\n  \n  // If no segments found, use original text\n  if (segments.length === 0) {\n    segments.push({ text: text, bold: false, italic: false, link: null });\n  }\n  \n  // Convert segments to Notion rich_text format\n  for (const segment of segments) {\n    if (!segment.text) continue;\n    \n    const chunks = chunkText(segment.text);\n    for (const chunk of chunks) {\n      if (chunk) {\n        const richTextObj = {\n          type: 'text',\n          text: { content: chunk },\n          annotations: {\n            bold: segment.bold,\n            italic: segment.italic,\n            strikethrough: false,\n            underline: false,\n            code: false,\n            color: 'default'\n          }\n        };\n        richText.push(richTextObj);\n      }\n    }\n  }\n  \n  return richText.length > 0 ? richText : [{ type: 'text', text: { content: text } }];\n}\n\nfunction chunkRichText(richText) {\n  if (richText.length <= MAX_RICH_TEXT_ELEMENTS) {\n    return [richText];\n  }\n  \n  const chunks = [];\n  for (let i = 0; i < richText.length; i += MAX_RICH_TEXT_ELEMENTS) {\n    chunks.push(richText.slice(i, i + MAX_RICH_TEXT_ELEMENTS));\n  }\n  return chunks;\n}\n\nfunction createHeadingBlock(text, level) {\n  const blockType = level === 2 ? 'heading_2' : 'heading_3';\n  const richText = parseInlineFormatting(text);\n  \n  // Headings shouldn't exceed limit, but truncate if they do\n  const limitedRichText = richText.slice(0, MAX_RICH_TEXT_ELEMENTS);\n  \n  return [{\n    object: 'block',\n    type: blockType,\n    [blockType]: { rich_text: limitedRichText }\n  }];\n}\n\nfunction createParagraphBlock(text) {\n  const richText = parseInlineFormatting(text);\n  \n  // If rich_text exceeds limit, split into multiple paragraph blocks\n  const chunks = chunkRichText(richText);\n  \n  return chunks.map(chunk => ({\n    object: 'block',\n    type: 'paragraph',\n    paragraph: { rich_text: chunk }\n  }));\n}\n\nfunction createListItemBlock(text) {\n  const richText = parseInlineFormatting(text);\n  \n  // Limit list items too\n  const limitedRichText = richText.slice(0, MAX_RICH_TEXT_ELEMENTS);\n  \n  return [{\n    object: 'block',\n    type: 'bulleted_list_item',\n    bulleted_list_item: { rich_text: limitedRichText }\n  }];\n}\n\nfunction markdownToBlocks(markdown) {\n  const blocks = [];\n  const lines = markdown.split('\\n');\n  let currentParagraph = [];\n  \n  function flushParagraph() {\n    if (currentParagraph.length > 0) {\n      const paragraphBlocks = createParagraphBlock(currentParagraph.join(' ').trim());\n      blocks.push(...paragraphBlocks);\n      currentParagraph = [];\n    }\n  }\n  \n  for (const line of lines) {\n    const trimmed = line.trim();\n    \n    if (!trimmed) {\n      flushParagraph();\n      continue;\n    }\n    \n    if (trimmed.startsWith('## ') && !trimmed.startsWith('### ')) {\n      flushParagraph();\n      blocks.push(...createHeadingBlock(trimmed.substring(3).trim(), 2));\n      continue;\n    }\n    \n    if (trimmed.startsWith('### ')) {\n      flushParagraph();\n      blocks.push(...createHeadingBlock(trimmed.substring(4).trim(), 3));\n      continue;\n    }\n    \n    if (trimmed.startsWith('- ')) {\n      flushParagraph();\n      blocks.push(...createListItemBlock(trimmed.substring(2).trim()));\n      continue;\n    }\n    \n    currentParagraph.push(trimmed);\n  }\n  \n  flushParagraph();\n  \n  return blocks;\n}\n\nconst blocks = markdownToBlocks(content);\n\nreturn {\n  json: {\n    pageId: pageId,\n    blocks: blocks,\n    totalBlocks: blocks.length\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3792,
+        608
+      ],
+      "id": "4b466143-bf59-40a2-ae58-eca76b6d017c",
+      "name": "Convert to Blocks"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.notion.com/v1/blocks/{{ $json.pageId }}/children",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ children: $json.blocks }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        5024,
+        608
+      ],
+      "id": "cc18c4f7-f61a-4912-97fb-9580df1baff2",
+      "name": "Append Content Blocks",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Debug: Log what the Neighborhood Page fetch returned\nconst fetchResult = $input.first().json;\n\nconst resultsCount = fetchResult.results?.length || 0;\nconst firstSlug = fetchResult.results?.[0]?.properties?.Slug?.rich_text?.[0]?.plain_text || 'NO RESULTS';\n\nreturn { \n  json: {\n    debug_resultsCount: resultsCount,\n    debug_firstSlug: firstSlug,\n    debug_fullResponse: fetchResult\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        608
+      ],
+      "id": "f8c43f19-7f38-4e07-bede-4f1b0149f30d",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "// =============================================================================\n// PROMPT LOOKUP CONFIG NODE\n// Maps page data to Notion query parameters\n// =============================================================================\n\nconst NOTION_DATABASE_ID = '2f48ee61029081678786f40b0b875137';\n\nconst pageData = $input.first().json;\n\n// Map page type to Notion Content Type\nconst CONTENT_TYPE_MAP = {\n  'Hub': 'Hub',\n  'Neighborhood': 'Neighborhood',\n  'Service': 'Service',\n  'Silo Head': 'Silo Head',\n  'Support': 'Support'\n};\n\nconst contentType = CONTENT_TYPE_MAP[pageData.pageType] || 'Money Page';\n\n// Determine Template Category based on page flags, with niche fallback\nfunction determineTemplateCategory(data) {\n  // For Service pages: Use page-level isEmergency flag ONLY (not niche fallback)\n  // This ensures Carpet Drying (non-emergency) uses Standard even in Water Damage niche\n  if (data.pageType === 'Service') {\n    if (data.isEmergency === true) return 'Urgent';\n    return 'Standard';  // Non-emergency services always use Standard\n  }\n  \n  // For other page types: Check explicit flags first\n  if (data.isEmergency === true) return 'Urgent';\n  if (data.isPremiumPositioning === true) return 'Premium';\n  if (data.isTechnical === true) return 'Technical';\n  \n  // Fall back to niche's Template Category for non-Service pages\n  if (data.nicheTemplateCategory && data.nicheTemplateCategory !== 'Standard') {\n    return data.nicheTemplateCategory;\n  }\n  \n  return 'Standard';\n}\n\nconst templateCategory = determineTemplateCategory(pageData);\n\n// Build Notion filter\nconst notionFilter = {\n  and: [\n    { property: 'Content Type', select: { equals: contentType } },\n    { property: 'Template Category', select: { equals: templateCategory } },\n    { property: 'Status', select: { equals: 'Active' } }\n  ]\n};\n\nreturn {\n  json: {\n    ...pageData,\n    _promptLookup: {\n      databaseId: NOTION_DATABASE_ID,\n      contentType: contentType,\n      templateCategory: templateCategory,\n      originalPageType: pageData.pageType,\n      filter: notionFilter\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        608
+      ],
+      "id": "e1a2b3c4-d5e6-f7a8-b9c0-d1e2f3a4b5c6",
+      "name": "Prompt Lookup Config"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/databases/{{ $json._promptLookup.databaseId }}/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filter: $json._promptLookup.filter, page_size: 1 }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2128,
+        608
+      ],
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "Fetch Prompt from Notion",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "prompt-found-check",
+              "leftValue": "={{ $json.results.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2336,
+        608
+      ],
+      "id": "b2c3d4e5-f6a7-8901-bcde-f23456789012",
+      "name": "Prompt Found?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/databases/{{ $('Prompt Lookup Config').item.json._promptLookup.databaseId }}/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filter: { and: [ { property: 'Content Type', select: { equals: $('Prompt Lookup Config').item.json._promptLookup.contentType } }, { property: 'Template Category', select: { equals: 'Standard' } }, { property: 'Status', select: { equals: 'Active' } } ] }, page_size: 1 }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2336,
+        480
+      ],
+      "id": "c3d4e5f6-a7b8-9012-cdef-345678901234",
+      "name": "Fetch Standard Fallback",
+      "credentials": {
+        "notionApi": {
+          "id": "hxZdhfq7crJfIF56",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// =============================================================================\n// PROCESS & ASSEMBLE PROMPT NODE\n// Extracts prompt from Notion, interpolates variables, returns ready-to-use prompt\n// =============================================================================\n\nconst notionResponse = $input.first().json;\nconst pageData = $('Prompt Lookup Config').first().json;\n\n// -----------------------------------------------------------------------------\n// STEP 0: Map camelCase field names to snake_case for prompt compatibility\n// -----------------------------------------------------------------------------\n\n// Generic camelCase to snake_case converter\nfunction camelToSnake(str) {\n  return str.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);\n}\n\n// Explicit mappings for non-standard conversions\nconst explicitMappings = {\n  'brandName': 'business_name',\n  'phone': 'tracking_phone',\n  'phoneNumber': 'phone_number',\n  'phone': 'phone_number',\n  'adaptedTitle': 'adapted_title',\n  'serviceName': 'service_name',\n  'siloHeadAnchorText': 'silo_head_anchor_text',\n  'siloHeadSlug': 'silo_head_slug',\n  'siloOrder': 'silo_order',\n  'prevTitle': 'prev_title',\n  'prevSlug': 'prev_slug',\n  'nextTitle': 'next_title',\n  'nextSlug': 'next_slug',\n  'nicheName': 'niche_name',\n  'nicheTemplateCategory': 'niche_template_category',\n  'pageType': 'page_type',\n  'pageTitle': 'page_title',\n  'pageLevel': 'page_level',\n  'metaTitle': 'meta_title',\n  'cityLandmark': 'city_landmark',\n  'customerType': 'customer_type',\n  'neighborhoodName': 'neighborhood_name',\n  'uniqueHook': 'unique_hook',\n  'localExpertiseProof': 'local_expertise_proof',\n  'nicheContext': 'niche_context',\n  'majorRoads': 'major_roads',\n  'nearbyFeatures': 'nearby_features',\n  'zipCodes': 'zip_codes',\n  'areaType': 'area_type',\n  'hubSlug': 'hub_slug',\n  'hubTitle': 'hub_title',\n  'neighborhoodPageSlug': 'neighborhood_page_slug',\n  's1Slug': 's1_slug',\n  's1Title': 's1_title',\n  'isEmergency': 'is_emergency',\n  'yearsInBusiness': 'years_in_business',\n  'licenseNumber': 'license_number',\n  'insuranceCoverage': 'insurance_coverage',\n  'jobsCompleted': 'jobs_completed',\n  'warrantyInfo': 'warranty_info',\n  'trustBadges': 'trust_badges',\n  'moneyKeyword': 'money_keyword',\n  'secondaryKeywords': 'secondary_keywords',\n  'topNeighborhoods': 'top_neighborhoods',\n  'neighborhoodsJson': 'neighborhoods_json',\n  'servicesJson': 'services_json',\n  'neighborhoodLinks': 'neighborhood_links',\n  'serviceLinks': 'service_links',\n  'targetKeyword': 'target_keyword',\n  'neighborhoodLinks': 'neighborhood_links',\n  'level2Links': 'level2_links'\n};\n\n// Create normalized data object with BOTH camelCase and snake_case keys\nconst normalizedData = {};\n\nfor (const [key, value] of Object.entries(pageData)) {\n  // Keep original camelCase key\n  normalizedData[key] = value;\n  \n  // Add explicit mapping if exists\n  if (explicitMappings[key]) {\n    normalizedData[explicitMappings[key]] = value;\n  }\n  \n  // Also add generic snake_case conversion\n  const snakeKey = camelToSnake(key);\n  if (snakeKey !== key) {\n    normalizedData[snakeKey] = value;\n  }\n}\n\n// Add common aliases\nnormalizedData['brand_name'] = pageData.brandName || '';\nnormalizedData['business_name'] = pageData.brandName || '';\nnormalizedData['primary_service'] = pageData.serviceName || pageData.nicheName || '';\nnormalizedData['neighborhood'] = pageData.neighborhoodName || '';\n\n// -----------------------------------------------------------------------------\n// STEP 1: Extract prompt record from Notion response\n// -----------------------------------------------------------------------------\n\nconst results = notionResponse.results || [];\n\nif (results.length === 0) {\n  // No prompt found - return error state with minimal fallback\n  return {\n    json: {\n      ...pageData,\n      _promptError: true,\n      _promptErrorMessage: `No active prompt found for Content Type: ${pageData._promptLookup.contentType}, Template Category: ${pageData._promptLookup.templateCategory}`,\n      prompt: `Generate SEO content for a ${pageData.pageType || 'service'} page.\\n\\nPage: ${pageData.h1 || 'Untitled'}\\nLocation: ${pageData.city || ''}, ${pageData.state || ''}\\nBusiness: ${pageData.brandName || ''}\\n\\nReturn JSON with meta_description and content fields.`,\n      model: 'claude-sonnet-4-20250514',\n      temperature: 0.7,\n      maxTokens: 4000\n    }\n  };\n}\n\nconst promptRecord = results[0];\nconst props = promptRecord.properties;\n\n// -----------------------------------------------------------------------------\n// STEP 2: Extract all prompt fields from Notion properties\n// -----------------------------------------------------------------------------\n\nfunction getTextProperty(prop) {\n  if (!prop) return '';\n  if (prop.rich_text && prop.rich_text.length > 0) {\n    return prop.rich_text.map(t => t.plain_text).join('');\n  }\n  if (prop.title && prop.title.length > 0) {\n    return prop.title.map(t => t.plain_text).join('');\n  }\n  return '';\n}\n\nfunction getSelectProperty(prop) {\n  return prop?.select?.name || '';\n}\n\nfunction getNumberProperty(prop) {\n  return prop?.number || null;\n}\n\nconst promptData = {\n  promptName: getTextProperty(props['Prompt Name']),\n  promptId: getTextProperty(props['Prompt ID']),\n  contentType: getSelectProperty(props['Content Type']),\n  templateCategory: getSelectProperty(props['Template Category']),\n  systemPrompt: getTextProperty(props['System Prompt']),\n  userPromptTemplate: getTextProperty(props['User Prompt Template']),\n  variables: getTextProperty(props['Variables']),\n  model: getSelectProperty(props['Model']) || 'claude-sonnet-4-20250514',\n  temperature: getNumberProperty(props['Temperature']) || 0.7,\n  maxTokens: getNumberProperty(props['Max Tokens']) || 4000,\n  wordCountTarget: getNumberProperty(props['Word Count Target']) || 1500\n};\n\n// -----------------------------------------------------------------------------\n// STEP 3: Interpolate variables in prompts\n// -----------------------------------------------------------------------------\n\nfunction interpolateVariables(template, variables) {\n  if (!template) return '';\n  \n  let result = template;\n  \n  // Replace ${variable} pattern\n  result = result.replace(/\\$\\{(\\w+)\\}/g, (match, varName) => {\n    // Try exact match first, then lowercase\n    if (variables[varName] !== undefined) return variables[varName];\n    const key = varName.toLowerCase();\n    return variables[key] !== undefined ? variables[key] : match;\n  });\n  \n  // Replace {{variable}} pattern (n8n style)\n  result = result.replace(/\\{\\{(\\w+)\\}\\}/g, (match, varName) => {\n    if (variables[varName] !== undefined) return variables[varName];\n    const key = varName.toLowerCase();\n    return variables[key] !== undefined ? variables[key] : match;\n  });\n  \n  // Replace {variable} pattern\n  result = result.replace(/\\{(\\w+)\\}/g, (match, varName) => {\n    if (variables[varName] !== undefined) return variables[varName];\n    const key = varName.toLowerCase();\n    return variables[key] !== undefined ? variables[key] : match;\n  });\n  \n  return result;\n}\n\nconst interpolatedSystemPrompt = interpolateVariables(promptData.systemPrompt, normalizedData);\nconst interpolatedUserPrompt = interpolateVariables(promptData.userPromptTemplate, normalizedData);\n\n// -----------------------------------------------------------------------------\n// STEP 4: Assemble final prompt with universal formatting rules\n// -----------------------------------------------------------------------------\n\n// Universal formatting rules prepended to ALL prompts\n// These ensure Claude outputs correct markdown formatting for phones and links\nconst universalRules = `\n<universal_formatting_rules>\n## Phone Numbers\nFormat ALL phone numbers as tap-to-call links: [316-555-1040](tel:3165551040)\n- Display format: WITH dashes (316-555-1040)\n- Tel URI format: NO dashes (tel:3165551040)\n- ALWAYS include opening bracket [ and closing bracket ]\n- ALWAYS include opening paren ( and closing paren )\n- Example: [316-555-1040](tel:3165551040)\n\n## Internal Links\nALWAYS include the opening bracket for markdown links:\n- CORRECT: [anchor text](/path)\n- WRONG: anchor text](/path)\n\nExamples:\n- CORRECT: [neighborhoods in Park City](/living-in-park-city)\n- WRONG: neighborhoods in Park City](/living-in-park-city)\n- CORRECT: [emergency water damage services](/emergency-water-extraction)\n- WRONG: emergency water damage services](/emergency-water-extraction)\n</universal_formatting_rules>\n`;\n\nconst finalPrompt = interpolatedSystemPrompt + '\\n\\n' + interpolatedUserPrompt + '\\n\\n' + universalRules;\n\n// -----------------------------------------------------------------------------\n// STEP 5: Return assembled data\n// -----------------------------------------------------------------------------\n\nreturn {\n  json: {\n    ...pageData,\n    prompt: finalPrompt,\n    model: promptData.model,\n    temperature: promptData.temperature,\n    maxTokens: promptData.maxTokens,\n    wordCountTarget: promptData.wordCountTarget,\n    _promptMetadata: {\n      promptId: promptData.promptId,\n      promptName: promptData.promptName,\n      contentType: promptData.contentType,\n      templateCategory: promptData.templateCategory,\n      variablesAvailable: Object.keys(normalizedData).length,\n      promptLength: finalPrompt.length\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2544,
+        608
+      ],
+      "id": "d4e5f6a7-b8c9-0123-def0-456789012345",
+      "name": "Process & Assemble Prompt"
+    },
+    {
+      "id": "silo-head-fetch-site",
+      "name": "Silo Head - Fetch Site",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1008,
+        800
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.notion.com/v1/pages/{{ $('Route by Page Type').item.json.properties.Site.relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "silo-head-fetch-hub",
+      "name": "Silo Head - Fetch Hub Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1216,
+        800
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.notion.com/v1/pages/{{ $json.properties['Hub Page'].relation[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "clear-get-blocks",
+      "name": "Get Existing Blocks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4000,
+        608
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.notion.com/v1/blocks/{{ $json.pageId }}/children?page_size=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "clear-extract-blocks",
+      "name": "Extract Block IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4208,
+        608
+      ],
+      "parameters": {
+        "jsCode": "// Extract block IDs for deletion\n// Also preserve the original page data for later\n\nconst blocksResponse = $input.first().json;\nconst pageData = $('Convert to Blocks').first().json;\n\nconst existingBlocks = blocksResponse.results || [];\n\nif (existingBlocks.length === 0) {\n  // No blocks to delete - pass through page data directly\n  return [{\n    json: {\n      ...pageData,\n      _noBlocksToDelete: true\n    }\n  }];\n}\n\n// Return each block ID as a separate item for the loop\n// Include pageData in each item so we can restore it after the loop\nreturn existingBlocks.map(block => ({\n  json: {\n    blockId: block.id,\n    _originalPageData: pageData\n  }\n}));"
+      }
+    },
+    {
+      "id": "clear-check-blocks",
+      "name": "Has Blocks to Delete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4416,
+        608
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "check-no-blocks",
+              "leftValue": "={{ $json._noBlocksToDelete }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "clear-delete-block",
+      "name": "Delete Block",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4616,
+        708
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://api.notion.com/v1/blocks/{{ $json.blockId }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 10,
+              "batchInterval": 100
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "clear-restore-data",
+      "name": "Restore Page Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4816,
+        608
+      ],
+      "parameters": {
+        "jsCode": "// Restore the original page data after block deletion\n// Get it from the first item (all items have the same _originalPageData)\n\nconst items = $input.all();\n\n// Check if we came from the \"no blocks\" path\nif (items[0]?.json?._noBlocksToDelete) {\n  // Remove the flag and return the page data\n  const pageData = { ...items[0].json };\n  delete pageData._noBlocksToDelete;\n  return [{ json: pageData }];\n}\n\n// Otherwise, restore from _originalPageData\nconst pageData = items[0]?.json?._originalPageData || $('Convert to Blocks').first().json;\n\nreturn [{ json: pageData }];"
+      }
+    },
+    {
+      "id": "hub-get-silo-heads",
+      "name": "Hub - Get Silo Head Pages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        576,
+        208
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/2f08ee61-0290-8141-b0f7-e1c594deef4a/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filter\": {\n    \"and\": [\n      {\n        \"property\": \"Site\",\n        \"relation\": {\n          \"contains\": \"{{ $('Webhook').item.json.body.site_id }}\"\n        }\n      },\n      {\n        \"property\": \"Page Type\",\n        \"select\": {\n          \"equals\": \"Silo Head\"\n        }\n      }\n    ]\n  }\n}",
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate Output (WF2 - FINAL 14)\n// Input: Parse Response JSON with { pageId, content, meta_description, anchor_text, anchor_variations }\n\nconst data = $input.first().json;\n\nconst pageId = data.pageId;\nconst content = (data.content || '').toString();\nconst meta = (data.meta_description || '').toString();\n\nconst issues = [];\n\n// ----------------------------\n// Helpers\n// ----------------------------\nfunction addIssue(msg) {\n  issues.push(msg);\n}\n\nfunction countMatches(str, regex) {\n  const m = str.match(regex);\n  return m ? m.length : 0;\n}\n\n// ----------------------------\n// Hard failure checks\n// ----------------------------\n\n// 1) Sonnet bad pattern: concatenated phone and tel (no formatting)\nif (/\\d{10}tel:\\d{10}/.test(content)) {\n  addIssue('Found concatenated phone+tel pattern like 3165551040tel:3165551040.');\n}\n\n// 2) Missing opening bracket for tel links: 316-555-1040](tel:3165551040)\n// Use negative lookbehind to ensure there's no [ before the phone\n// Pattern: NOT preceded by [ + phone-with-dashes + ](tel:\nif (/(?<!\\[)\\d{3}-\\d{3}-\\d{4}\\]\\(tel:\\d{10}\\)/.test(content)) {\n  addIssue('Found missing opening bracket before tel link like 316-555-1040](tel:3165551040).');\n}\n\n// 3) Any \"tel:\" not preceded by \"](\" is suspicious\nconst telCount = countMatches(content, /tel:/g);\nconst telLinkCount = countMatches(content, /\\]\\(tel:/g);\nif (telCount !== telLinkCount) {\n  addIssue(`Found tel: occurrences not in markdown link form. tel:=${telCount}, ](tel:=${telLinkCount}.`);\n}\n\n// 4) Broken markdown link shape: \"](\" without \"[\" earlier in same line\n// But skip lines that start with a proper link (has [ before first ]()\nconst lines = content.split('\\n');\nfor (let idx = 0; idx < lines.length; idx++) {\n  const line = lines[idx];\n  // Find all ]( occurrences and check each has a [ before it\n  let searchPos = 0;\n  let linkClosePos;\n  while ((linkClosePos = line.indexOf('](', searchPos)) !== -1) {\n    const before = line.substring(0, linkClosePos);\n    // Count [ and ] before this position\n    const openCount = (before.match(/\\[/g) || []).length;\n    const closeCount = (before.match(/\\]/g) || []).length;\n    // There should be more [ than ] (one [ is for this link)\n    if (openCount <= closeCount) {\n      addIssue(`Line ${idx + 1} has \"](\" at position ${linkClosePos} but no unmatched \"[\" before it.`);\n      break; // One issue per line is enough\n    }\n    searchPos = linkClosePos + 2;\n  }\n}\n\n// 5) Unbalanced brackets overall (sanity check)\nconst openBracketCount = countMatches(content, /\\[/g);\nconst closeBracketParenCount = countMatches(content, /\\]\\(/g);\nif (closeBracketParenCount > 0 && openBracketCount < closeBracketParenCount) {\n  addIssue(`Unbalanced markdown. \"[\" count=${openBracketCount}, \"](\" count=${closeBracketParenCount}.`);\n}\n\n// 6) HTML anchors (Convert to Blocks expects markdown)\nif (/<a\\s+href=/.test(content)) {\n  addIssue('Found HTML anchor tag <a href=...>. Convert to Blocks expects markdown links.');\n}\n\n// 7) Meta description length sanity\nif (meta.length > 170) {\n  addIssue(`Meta description is long (${meta.length} chars). Target is <= 160.`);\n}\nif (meta.length > 0 && meta.length < 80) {\n  addIssue(`Meta description is short (${meta.length} chars). Target is around 120-160.`);\n}\n\n// ----------------------------\n\n// 8) Split markdown link tokens: ] followed by whitespace then (\n// This indicates a broken link that Parse Response should have fixed\nif (/\\]\\s+\\(/.test(content)) {\n  addIssue('Found split markdown link token (] separated from ( by whitespace). Pattern: ] (...');\n}\n\n// Soft cleanup\n// ----------------------------\nlet content_clean = content;\nlet meta_description_clean = meta;\n\n// Strip accidental code fences\ncontent_clean = content_clean.replace(/^```(?:json)?\\s*/m, '').replace(/```$/m, '');\n\n// Remove carriage returns\ncontent_clean = content_clean.replace(/\\r/g, '');\n\n// Build outputs\nconst is_valid = issues.length === 0;\nconst error_summary = is_valid ? '' : issues.slice(0, 5).join(' | ');\n\nreturn {\n  json: {\n    ...data,\n    content: content_clean,\n    meta_description: meta_description_clean,\n    is_valid,\n    issues,\n    error_summary,\n    validation_checked_at: new Date().toISOString(),\n  }\n};"
+      },
+      "id": "validate-output-node",
+      "name": "Validate Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3168,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "af5d21de-c7f7-4654-9e01-53874aed5ab2",
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "valid-output-if",
+      "name": "Valid Output?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3376,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "update",
+        "pageId": "={{ $json.pageId }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Status",
+              "select": "Needs Review"
+            },
+            {
+              "key": "WF2 Validation Errors",
+              "richTextUi": {
+                "richText": [
+                  {
+                    "text": {
+                      "text": "={{ $json.error_summary }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "mark-needs-review",
+      "name": "Mark Needs Review",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        3584,
+        800
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "qlX1MPmn3cJBBM4i",
+          "name": "Notion account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get Site Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Site Data": {
+      "main": [
+        [
+          {
+            "node": "Get Niche Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Niche Data": {
+      "main": [
+        [
+          {
+            "node": "Query ALL Pending Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query ALL Pending Pages": {
+      "main": [
+        [
+          {
+            "node": "Extract Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Pages": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route by Page Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Page Type": {
+      "main": [
+        [
+          {
+            "node": "Hub - Get Neighborhood Pages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Neighborhood - Get Location",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Service - Get Location",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Silo Head - Get Service Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Support - Get Service Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hub - Get Neighborhood Pages": {
+      "main": [
+        [
+          {
+            "node": "Hub - Get Silo Head Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neighborhood - Get Location": {
+      "main": [
+        [
+          {
+            "node": "Neighborhood - Get Geography",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neighborhood - Get Geography": {
+      "main": [
+        [
+          {
+            "node": "Neighborhood - Get Hub Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neighborhood - Get Hub Page": {
+      "main": [
+        [
+          {
+            "node": "Neighborhood - Get Service Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neighborhood - Get Service Pages": {
+      "main": [
+        [
+          {
+            "node": "Prep Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Service - Get Location": {
+      "main": [
+        [
+          {
+            "node": "Service - Get Geography",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Service - Get Geography": {
+      "main": [
+        [
+          {
+            "node": "Service - Get Service Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Service - Get Service Data": {
+      "main": [
+        [
+          {
+            "node": "Service - Get Neighborhood Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Service - Get Neighborhood Page": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Silo Head - Get Service Data": {
+      "main": [
+        [
+          {
+            "node": "Silo Head - Get S1 Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Silo Head - Get S1 Page": {
+      "main": [
+        [
+          {
+            "node": "Silo Head - Get Level 2 Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Silo Head - Get Level 2 Pages": {
+      "main": [
+        [
+          {
+            "node": "Silo Head - Fetch Site",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support - Get Service Data": {
+      "main": [
+        [
+          {
+            "node": "Support - Get Silo Head Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support - Get Silo Head Data": {
+      "main": [
+        [
+          {
+            "node": "Support - Calc Prev Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support - Calc Prev Order": {
+      "main": [
+        [
+          {
+            "node": "Support - Get Prev Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support - Get Prev Page": {
+      "main": [
+        [
+          {
+            "node": "Support - Calc Next Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support - Calc Next Order": {
+      "main": [
+        [
+          {
+            "node": "Support - Get Next Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support - Get Next Page": {
+      "main": [
+        [
+          {
+            "node": "Prep Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Page Data": {
+      "main": [
+        [
+          {
+            "node": "Prompt Lookup Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Content": {
+      "main": [
+        [
+          {
+            "node": "Parse Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Response": {
+      "main": [
+        [
+          {
+            "node": "Validate Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Page Metadata": {
+      "main": [
+        [
+          {
+            "node": "Convert to Blocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to Blocks": {
+      "main": [
+        [
+          {
+            "node": "Get Existing Blocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Content Blocks": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Prep Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prompt Lookup Config": {
+      "main": [
+        [
+          {
+            "node": "Fetch Prompt from Notion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Prompt from Notion": {
+      "main": [
+        [
+          {
+            "node": "Prompt Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prompt Found?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Standard Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Process & Assemble Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Standard Fallback": {
+      "main": [
+        [
+          {
+            "node": "Process & Assemble Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process & Assemble Prompt": {
+      "main": [
+        [
+          {
+            "node": "Generate Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Silo Head - Fetch Site": {
+      "main": [
+        [
+          {
+            "node": "Silo Head - Fetch Hub Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Silo Head - Fetch Hub Page": {
+      "main": [
+        [
+          {
+            "node": "Prep Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Existing Blocks": {
+      "main": [
+        [
+          {
+            "node": "Extract Block IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Block IDs": {
+      "main": [
+        [
+          {
+            "node": "Has Blocks to Delete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Blocks to Delete?": {
+      "main": [
+        [
+          {
+            "node": "Restore Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete Block",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Block": {
+      "main": [
+        [
+          {
+            "node": "Restore Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Page Data": {
+      "main": [
+        [
+          {
+            "node": "Append Content Blocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hub - Get Silo Head Pages": {
+      "main": [
+        [
+          {
+            "node": "Prep Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Output": {
+      "main": [
+        [
+          {
+            "node": "Valid Output?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Output?": {
+      "main": [
+        [
+          {
+            "node": "Update Page Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Needs Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Needs Review": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "final-13-smart-link-fixes",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "195878b4a87eb454ae9aa6632c4052b7f433c3c642a6dd0acb70f54a88311dd1"
+  },
+  "id": "etSKbgevZCNaeBRdXw_CO",
+  "tags": []
+}
